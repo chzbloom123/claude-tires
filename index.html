@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tires, Brick by Brick</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a relationship map that never leaves the screen (left rail), content on the right.
+   Visual world: asphalt grey, sidewall black, chalk-mark yellow, door-placard blue. */
+:root{
+  --bg:#f0f1ee; --surface:#ffffff; --ink:#16181a; --muted:#565c62; --line:#d3d6d3;
+  --rubber:#1b1d1f; --on-rubber:#f3f3ef; --accent:#0b5cad; --mark:#f2c200;
+  --good:#1f7a3d; --warn:#9a5b00; --bad:#b3261e;
+  --good-bg:#e3f3e7; --warn-bg:#fbefd6; --bad-bg:#fbe6e4; --accent-bg:#e4eefa;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow","Segoe UI",Helvetica,Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#121416; --surface:#1b1e21; --ink:#eceeed; --muted:#a3a9ae; --line:#31363b;
+    --rubber:#07080a; --on-rubber:#f3f3ef; --accent:#74b4f6; --mark:#f2c200;
+    --good:#62cc86; --warn:#f0b04a; --bad:#ff8f85;
+    --good-bg:#16301f; --warn-bg:#33270f; --bad-bg:#3a1a17; --accent-bg:#152a40;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#121416; --surface:#1b1e21; --ink:#eceeed; --muted:#a3a9ae; --line:#31363b;
+  --rubber:#07080a; --on-rubber:#f3f3ef; --accent:#74b4f6; --mark:#f2c200;
+  --good:#62cc86; --warn:#f0b04a; --bad:#ff8f85;
+  --good-bg:#16301f; --warn-bg:#33270f; --bad-bg:#3a1a17; --accent-bg:#152a40;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.1;margin:0}
+h1{font-size:2.3rem;letter-spacing:.01em;text-transform:uppercase}
+h2{font-size:1.8rem;text-transform:uppercase;letter-spacing:.02em}
+h3{font-size:1.35rem;letter-spacing:.01em}
+p{margin:0}
+a{color:var(--accent)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+.small{font-size:.88rem}
+
+header.top{background:var(--rubber);color:var(--on-rubber);padding:20px 20px 0}
+.top-in{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.top .sub{color:#c9ccc8;max-width:62ch}
+.notice{background:var(--mark);color:#16181a;padding:8px 12px;font-weight:600;font-size:.95rem;border-radius:4px}
+nav.views{display:flex;gap:4px;flex-wrap:wrap}
+nav.views a{font-family:var(--display);font-size:1.15rem;text-transform:uppercase;letter-spacing:.04em;text-decoration:none;color:#c9ccc8;padding:9px 14px;border-radius:6px 6px 0 0}
+nav.views a[aria-current="page"]{background:var(--bg);color:var(--ink)}
+nav.views a:hover{color:#fff}
+nav.views a[aria-current="page"]:hover{color:var(--ink)}
+
+.shell{max-width:1280px;margin:0 auto;padding:20px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+.map{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.map summary{font-family:var(--display);font-size:1.25rem;text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
+.map .eo{display:flex;flex-direction:column;gap:6px}
+.map .eo-title{font-size:.8rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:3px 8px;font-size:.86rem;font-weight:500;cursor:pointer;text-align:left}
+.chip:hover{border-color:var(--accent)}
+.chip.active{background:var(--rubber);color:var(--on-rubber);border-color:var(--rubber);box-shadow:inset 4px 0 0 var(--mark)}
+.chip.related{border:2px dashed var(--accent);background:var(--accent-bg);padding:2px 7px}
+.conn{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px;font-size:.88rem}
+.conn b{font-weight:600}
+.conn .rel{color:var(--muted)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:.78rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sw{width:14px;height:14px;border-radius:3px;display:inline-block}
+.sw.a{background:var(--rubber);box-shadow:inset 3px 0 0 var(--mark)}
+.sw.r{border:2px dashed var(--accent);background:var(--accent-bg)}
+
+main{display:flex;flex-direction:column;gap:28px;min-width:0}
+.view{display:none;flex-direction:column;gap:28px}
+.view.on{display:flex}
+.lead{max-width:68ch;font-size:1.08rem}
+.eo-block{display:flex;flex-direction:column;gap:14px}
+.eo-head{display:flex;flex-direction:column;gap:4px;border-bottom:3px solid var(--rubber);padding-bottom:8px}
+.eo-num{font-family:var(--mono);font-size:.8rem;color:var(--muted)}
+.bricks{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.brick{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--rubber);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;scroll-margin-top:16px}
+.brick.active{border-left-color:var(--mark);box-shadow:0 0 0 2px var(--mark)}
+.brick dl{margin:0;display:flex;flex-direction:column;gap:8px}
+.brick dt{font-size:.74rem;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.brick dd{margin:0}
+.tag{display:inline-block;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:3px}
+.tag.settled{background:var(--good-bg);color:var(--good)}
+.tag.differ{background:var(--warn-bg);color:var(--warn)}
+.tag.tip{background:var(--accent-bg);color:var(--accent)}
+.brick-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.brick-foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.82rem;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+.brick-foot .chip{font-size:.8rem}
+.srcs a{font-family:var(--mono);font-size:.76rem;margin-right:4px}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:8px 14px;font-weight:600;cursor:pointer}
+:root[data-theme="dark"] .btn{color:#0b1a2a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{color:#0b1a2a}}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.btn.sm{padding:4px 10px;font-size:.84rem}
+
+.tool{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:14px;scroll-margin-top:16px}
+.tool-head{display:flex;flex-direction:column;gap:4px}
+.applies{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:.82rem;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px;font-size:.88rem;font-weight:500}
+.field input,.field select{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:8px 10px;min-width:0}
+.field input.code{font-family:var(--mono);font-size:1.1rem;width:17ch;text-transform:uppercase}
+.field input.num{width:9ch}
+.sidewall{background:var(--rubber);color:var(--on-rubber);border-radius:60px;padding:16px 22px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;border:3px double #55595d}
+.seg{font-family:var(--mono);font-size:1.5rem;background:transparent;color:var(--on-rubber);border:0;border-bottom:3px solid transparent;padding:2px 6px;cursor:pointer}
+.seg.on{border-bottom-color:var(--mark);color:var(--mark)}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.cell{border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;background:var(--bg)}
+.cell.on{border-color:var(--mark);box-shadow:0 0 0 2px var(--mark)}
+.cell .k{font-size:.74rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.cell .v{font-family:var(--mono);font-size:1.15rem;font-variant-numeric:tabular-nums}
+.verdict{border-radius:6px;padding:10px 14px;font-weight:500;border-left:6px solid}
+.verdict.good{background:var(--good-bg);border-color:var(--good)}
+.verdict.warn{background:var(--warn-bg);border-color:var(--warn)}
+.verdict.bad{background:var(--bad-bg);border-color:var(--bad)}
+.verdict.info{background:var(--accent-bg);border-color:var(--accent)}
+.svgbox{overflow-x:auto}
+svg text{font-family:var(--body);fill:var(--ink)}
+.bars{display:flex;flex-direction:column;gap:6px}
+.bar-row{display:grid;grid-template-columns:130px 1fr;gap:10px;align-items:center;font-size:.88rem}
+.bar{height:22px;border-radius:3px;background:var(--muted);display:flex;align-items:center;justify-content:flex-end;padding-right:6px;color:#fff;font-family:var(--mono);font-size:.8rem}
+.bar.hl{background:var(--rubber);box-shadow:inset 0 -4px 0 var(--mark)}
+.pick{display:flex;flex-wrap:wrap;gap:10px}
+.pat{background:var(--bg);border:2px solid var(--line);border-radius:6px;padding:8px;cursor:pointer;display:flex;flex-direction:column;gap:6px;align-items:center;font-size:.86rem;font-weight:500;width:118px}
+.pat[aria-pressed="true"]{border-color:var(--mark);box-shadow:0 0 0 2px var(--mark)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.9rem}
+.flow span{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:4px 9px}
+.flow i{font-style:normal;color:var(--muted)}
+
+.q{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.opts{display:flex;flex-direction:column;gap:6px}
+.opt{text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:8px 12px;cursor:pointer}
+.opt:hover{border-color:var(--accent)}
+.opt.right{background:var(--good-bg);border-color:var(--good)}
+.opt.wrong{background:var(--bad-bg);border-color:var(--bad)}
+.score{font-family:var(--mono)}
+.car{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:8px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.76rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+footer{max-width:1280px;margin:0 auto;padding:10px 20px 40px;color:var(--muted);font-size:.86rem}
+
+@media (max-width: 900px){
+  .shell{grid-template-columns:minmax(0,1fr);padding:16px}
+  .map{position:sticky;top:0;z-index:5;max-height:60vh;border-radius:0 0 8px 8px}
+  .bricks{grid-template-columns:minmax(0,1fr)}
+  h1{font-size:1.8rem}
+  .seg{font-size:1.15rem}
+  .bar-row{grid-template-columns:96px 1fr}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <h1>Tires, Brick by Brick</h1>
+    <p class="sub">What a driver needs to know to check, maintain and buy tires, starting from zero. 35 labeled bricks, six tools to apply them, and a map of how they connect.</p>
+    <p class="notice">This website was built with the use of AI. No claims of accuracy are made. Your owner's manual and the label on your driver's door override anything here.</p>
+    <nav class="views" aria-label="Sections">
+      <a href="#learn">Learn</a><a href="#tools">Tools</a><a href="#check">Check yourself</a><a href="#garage">My vehicles</a><a href="#sources">Sources</a>
+    </nav>
+  </div>
+</header>
+
+<div class="shell">
+  <details class="map" id="map" open>
+    <summary>Relationship map</summary>
+    <div class="legend"><span><i class="sw a"></i>selected brick</span><span><i class="sw r"></i>connected to it</span></div>
+    <div id="mapBody"></div>
+    <div class="conn" id="conn"></div>
+  </details>
+
+  <main>
+    <section class="view" id="v-learn">
+      <p class="lead">Each card is one brick: a label you can recall, what it is, why it matters, and what you do about it. Select any label in the map to see what it connects to. NHTSA counted 511 deaths in tire-related crashes in 2024 and says only 19 percent of drivers keep their tires properly inflated.<sup class="srcs"><a href="#sources">[1]</a></sup></p>
+      <div id="learnBody"></div>
+    </section>
+
+    <section class="view" id="v-tools">
+      <p class="lead">Six tools for applying the bricks to a real tire. Walk out to the car with your phone and use the numbers you find there.</p>
+
+      <div class="tool" id="t-decoder">
+        <div class="tool-head"><h2>Sidewall decoder</h2><div class="applies" data-applies="size,load,speed"></div></div>
+        <div class="row">
+          <label class="field" for="sizeIn">Size code from the sidewall or door label<input class="code" id="sizeIn" value="225/65R17 102H" autocomplete="off" spellcheck="false"></label>
+          <span class="small muted">Try P215/55R17 94V, LT265/70R17 121S, or 245/45ZR19 102Y XL</span>
+        </div>
+        <div class="sidewall" id="segs" aria-label="Size code, split into parts"></div>
+        <div class="readout" id="sizeOut"></div>
+        <div id="sizeMsg"></div>
+      </div>
+
+      <div class="tool" id="t-date">
+        <div class="tool-head"><h2>Date code and tire age</h2><div class="applies" data-applies="date,age"></div></div>
+        <p class="small muted">Find the letters DOT on the sidewall. The last four digits of the code after it are the build week and year. If the code ends without four digits, look at the other side of the tire: the full code may be on only one sidewall.</p>
+        <div class="row">
+          <label class="field" for="dateIn">Last four digits<input class="code" id="dateIn" value="2521" inputmode="numeric" maxlength="4" style="width:8ch"></label>
+        </div>
+        <div class="readout" id="dateOut"></div>
+        <div id="dateMsg"></div>
+      </div>
+
+      <div class="tool" id="t-air">
+        <div class="tool-head"><h2>Pressure and temperature</h2><div class="applies" data-applies="placard,cold,temp,tpms,effects"></div></div>
+        <div class="row">
+          <label class="field" for="plPsi">Door-label pressure (psi)<input class="num" id="plPsi" type="number" value="35" min="20" max="80"></label>
+          <label class="field" for="setT">Air temperature when last set (°F)<input class="num" id="setT" type="number" value="70" min="-40" max="130"></label>
+          <label class="field" for="nowT">Air temperature now (°F)<input class="num" id="nowT" type="number" value="30" min="-40" max="130"></label>
+          <label class="field" for="gauge">Your cold gauge reading (psi, optional)<input class="num" id="gauge" type="number" min="0" max="90" placeholder="--"></label>
+        </div>
+        <div class="readout" id="airOut"></div>
+        <div id="airMsg"></div>
+        <div class="flow" aria-label="Cause chain for low pressure"><span>Low pressure</span><i>→</i><span>sidewall flexes more</span><i>→</i><span>heat and stress build</span><i>→</i><span>edges wear, stops lengthen, fuel use rises</span></div>
+      </div>
+
+      <div class="tool" id="t-tread">
+        <div class="tool-head"><h2>Tread depth</h2><div class="applies" data-applies="depth,bars,wet"></div></div>
+        <div class="row">
+          <label class="field" for="depth">Tread depth: <span id="depthLbl" class="mono">6/32 in</span><input id="depth" type="range" min="1" max="11" step="1" value="6" style="width:min(340px,70vw)"></label>
+        </div>
+        <div class="svgbox">
+          <svg id="treadSvg" viewBox="0 0 730 200" width="730" height="200" role="img" aria-label="Cross-section of tread showing groove depth against the 4/32 and 2/32 lines"></svg>
+        </div>
+        <div id="treadMsg"></div>
+        <div>
+          <p class="small muted" style="margin-bottom:6px">Wet stop from 60 mph, sedan, one Tire Rack track test. Distances apply to that car and tire only.<sup class="srcs"><a href="#sources">[7]</a></sup></p>
+          <div class="bars" id="stopBars"></div>
+        </div>
+      </div>
+
+      <div class="tool" id="t-wear">
+        <div class="tool-head"><h2>Wear pattern reader</h2><div class="applies" data-applies="patterns,effects,align,balance"></div></div>
+        <p class="small muted">Look across the tread face from one edge to the other. Pick what you see.</p>
+        <div class="pick" id="patPick"></div>
+        <div id="patMsg"></div>
+      </div>
+
+      <div class="tool" id="t-repair">
+        <div class="tool-head"><h2>Can this puncture be repaired?</h2><div class="applies" data-applies="zone,plugpatch,damage"></div></div>
+        <div class="row">
+          <label class="field" for="rLoc">Where is the hole?<select id="rLoc"><option value="center">Tread, away from the edges</option><option value="shoulder">Shoulder, where tread curves into the side</option><option value="side">Sidewall</option></select></label>
+          <label class="field" for="rSize">How big?<select id="rSize"><option value="small">1/4 inch or less (a nail or screw)</option><option value="big">Larger than 1/4 inch</option></select></label>
+          <label class="field" for="rFlat">Was it driven on while flat?<select id="rFlat"><option value="no">No</option><option value="yes">Yes</option></select></label>
+        </div>
+        <div class="svgbox"><svg id="zoneSvg" viewBox="0 0 560 90" width="560" height="90" role="img" aria-label="Tire face from sidewall to sidewall showing the repairable zone"></svg></div>
+        <div id="repMsg"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-check">
+      <p class="lead">Twelve situations. Each one needs you to apply a brick, not recite it. <span class="score" id="score"></span></p>
+      <div id="quiz" style="display:flex;flex-direction:column;gap:14px"></div>
+    </section>
+
+    <section class="view" id="v-garage">
+      <p class="lead">Record the numbers for each vehicle once. This stays in this browser only and can be lost if browser data is cleared, so treat it as a convenience and not a record.</p>
+      <form class="tool" id="carForm">
+        <h2>Add a vehicle</h2>
+        <div class="row">
+          <label class="field" for="cName">Vehicle<input id="cName" required placeholder="2019 Outback"></label>
+          <label class="field" for="cF">Front psi<input class="num" id="cF" type="number" min="20" max="80" required></label>
+          <label class="field" for="cR">Rear psi<input class="num" id="cR" type="number" min="20" max="80" required></label>
+          <label class="field" for="cSize">Size code<input class="code" id="cSize" placeholder="225/65R17 102H"></label>
+          <label class="field" for="cDate">Oldest date code<input class="code" id="cDate" maxlength="4" inputmode="numeric" style="width:8ch" placeholder="2521"></label>
+        </div>
+        <div class="row">
+          <label class="field" for="cRot">Odometer at last rotation<input class="num" id="cRot" type="number" min="0" style="width:12ch"></label>
+          <label class="field" for="cFlat">Flat-tire plan<select id="cFlat"><option>Don't know yet</option><option>Full-size spare</option><option>Compact spare (donut)</option><option>Sealant and inflator kit</option><option>Run-flat tires</option><option>Nothing</option></select></label>
+          <label class="field" for="cKey">Wheel-lock key location<input id="cKey" placeholder="glovebox / no locks"></label>
+          <button class="btn" type="submit">Save vehicle</button>
+        </div>
+      </form>
+      <div id="cars" style="display:flex;flex-direction:column;gap:12px"></div>
+    </section>
+
+    <section class="view" id="v-sources">
+      <p class="lead">Facts were checked on 26 November 2026. Sources marked Read were opened and read in full for the facts cited. Sources marked Excerpt were checked from search-result excerpts of the page. The federal regulation text itself could not be opened, so rules such as the TPMS trigger level rest on NHTSA's consumer page and trade sources.</p>
+      <div class="tablewrap"><table><thead><tr><th>#</th><th>Source</th><th>Used for</th><th>Check</th></tr></thead><tbody id="srcBody"></tbody></table></div>
+      <div class="tool">
+        <h3>Where sources disagree</h3>
+        <p>Bricks tagged Sources differ carry more than one credible position. The site reports the positions and does not pick one. The four that matter most: when to replace for tread (2/32 vs 4/32), when to replace for age (6 vs 10 years), whether to re-torque wheels after service, and how far UTQG grades can be compared between brands.</p>
+      </div>
+    </section>
+  </main>
+</div>
+<footer>Built for one learner. Bricks tagged Practical tip are common practice that was not traced to a published source.</footer>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const SOURCES=[
+ [1,"NHTSA, Tires","https://www.nhtsa.gov/vehicle-safety/tires","Door label, cold definition, monthly checks, 2/32, penny test, rotation interval, age statement, date code, UTQG, TPMS, balance, alignment, statistics","Read"],
+ [2,"US DOE / EPA, fueleconomy.gov","https://www.fueleconomy.gov/feg/maintain.jsp","Fuel economy loss per psi","Read"],
+ [3,"US Tire Manufacturers Association, Tire Repair Basics","https://www.ustires.org/tire-care-safety/tire-repair-basics","Repair size, location and method","Read"],
+ [4,"Tire Rack, load index table","https://www.tirerack.com/tires/tiretech/techpage.jsp?techid=35","Load index to pounds","Read"],
+ [5,"Tire Rack, speed ratings","https://tirerack.com/upgrade-garage/how-do-i-check-a-tire-s-speed-rating","Speed symbols L to V, Z history","Excerpt"],
+ [6,"Goodyear, speed rating","https://www.goodyear.ca/en-CA/learn/tire-speed-rating","W, Y, (Y); replace with equal or higher","Excerpt"],
+ [7,"Tire Rack, tread depth and wet braking","https://www.tirerack.com/upgrade-garage/how-much-does-tire-tread-depth-affect-wet-braking","Wet stopping distances by depth","Excerpt"],
+ [8,"Tire Rack, tread depth chart","https://www.tirerack.com/tires/tiretech/techpage.jsp?techid=163","Depth zones, 4/32 advice, quarter test","Excerpt"],
+ [9,"Michelin, tread depth","https://www.michelinman.com/auto/auto-tips-and-advice/tires-101/tire-tread-depth","Position that its tires perform to 2/32","Excerpt"],
+ [10,"Consumer Reports, worn tires in wet weather","https://www.consumerreports.org/tires/tires-don_t-have-to-be-worn-out-to-lose-traction-in-wet-weather-/","New tread depth 10/32 to 11/32","Excerpt"],
+ [11,"Michelin, tire wear problems","https://www.michelinman.com/auto/auto-tips-and-advice/tire-damage/tire-inspector-tool-tire","Wear patterns and causes","Excerpt"],
+ [12,"Modern Tire Dealer, tire aging","https://www.moderntiredealer.com/articles/11244-final-words-on-tire-aging","Automaker 6-year and tire-maker 10-year positions","Excerpt"],
+ [13,"AAA, temperature and tire pressure","https://cluballiance.aaa.com/the-extra-mile/advice/car/how-temperature-changes-affect-your-tire-pressure","1 psi per 10°F; TPMS warns at about 25 percent low","Excerpt"],
+ [14,"Tire Review, TPMS in cold weather","https://www.tirereview.com/tpms-sensors-cold-weather/","TPMS 25 percent rule; about 2 percent per 10°F","Excerpt"],
+ [15,"Goodyear, replacing two tires","https://www.goodyear.com/en-US/tire-guide/replacing-only-two-tires","New pair on the rear axle and why","Excerpt"],
+ [16,"Consumer Reports, replacing tires in pairs","https://www.consumerreports.org/cars/tires/should-you-always-replace-car-tires-in-pairs-a1061792056/","One, two or four by percent worn","Excerpt"],
+ [17,"Tire Rack, matching tires on AWD","https://www.tirerack.com/tires/tiretech/techpage.jsp?techid=18","Why tread differences strain AWD; maker limits","Excerpt"],
+ [18,"Tire Rack, wheel lug torquing","https://www.tirerack.com/tires/tiretech/techpage.jsp?techid=107","Torque spec, pattern, dry threads, impact guns","Excerpt"],
+ [19,"Continental, retorquing wheels","https://www.continental-tires.com/za/en/tyre-knowledge/retorquing-wheels/","Recheck after about 30 miles","Excerpt"],
+ [20,"Consumer Reports, cars missing a spare","https://www.consumerreports.org/cars-spare-tires-are-going-the-way-of-the-dodo-bird/","Spare, kit and run-flat shares; donut limits","Excerpt"],
+ [21,"AAA, vehicles missing a spare","https://newsroom.aaa.com/2017/10/spare-aaa-finds-nearly-one-third-new-vehicles-missing-spare-tire/","Sealant kit limits (2017)","Excerpt"],
+ [22,"Continental, tire repair","https://www.continental-tires.com/car/tire-knowledge/tire-damage-age-repair/tire-repair","Sidewall never repairable; driving flat ruins the tire","Excerpt"],
+ [23,"Michelin, can my tire be repaired","https://www.michelinman.com/auto-tips-and-advice/tire-maintenance/can-my-tire-be-repaired","Sidewall bulge means replace","Excerpt"],
+ [24,"Tire Rack, three-peak mountain snowflake","https://www.tirerack.com/tires/tech/techpage.jsp?techid=125","3PMSF vs winter tires","Excerpt"],
+ [25,"Tire Rack, 3PMSF and M+S","https://tirerack.com/upgrade-garage/what-is-the-three-peak-mountain-snowflake-symbol","M+S is tread geometry only","Excerpt"],
+ [26,"NHTSA interpretation letter on UTQG","https://www.nhtsa.gov/interpretations/aiam4024","Manufacturers assign the grades","Excerpt"],
+ [27,"Consumer Reports, understanding UTQG","https://www.consumerreports.org/cars/tires/understanding-the-utqg-system-for-car-tires-a7973526109/","Cross-brand comparison is difficult","Excerpt"],
+ [28,"Michelin, higher load capacity for EVs","https://www.michelinman.com/auto/auto-tips-and-advice/electric-mobility-guide/how-to-optimize-ev-for-higher-load-capacity","HL tires; never below original load index","Excerpt"],
+ [29,"Michelin Canada, choosing an EV tire","https://www.michelin.ca/en/auto/learn/electric-mobility-guide/how-to-choose-the-best-ev-tire","EV wear about 20 percent faster (manufacturer figure)","Excerpt"],
+ [30,"Tire Rack, how tire recalls work","https://www.tirerack.com/upgrade-garage/how-do-tire-safety-recalls-work","Remedy owed even without a notice","Excerpt"],
+ [31,"PBS NewsHour on NTSB tire-recall findings","https://www.pbs.org/newshour/nation/ntsb-says-recall-system-faulty-tires-broken","Most dealers not required to register tires","Excerpt"],
+ [32,"Continental, TPMS warning light","https://continentaltire.com/learn/tpms-warning-light-what-it-means-and-what-do","35 psi label means light near 26 psi","Excerpt"],
+ [33,"Discount Tire, wear patterns","https://www.discounttire.com/learn/tire-wear-patterns","Visible cords mean unsafe","Excerpt"]
+];
+
+const EOS=[
+ {id:"read",t:"Read the tire",g:"Read size, load, speed and build date off any sidewall."},
+ {id:"air",t:"Keep the air right",g:"Find the right pressure for your car and keep it there."},
+ {id:"wear",t:"Judge wear and age",g:"Decide whether a tire stays, gets planned for replacement, or goes now."},
+ {id:"even",t:"Keep wear even",g:"Know the three services that protect tire life and what each one fixes."},
+ {id:"wheel",t:"Keep the wheel on",g:"Know what holds the wheel to the car and what to check after a shop visit."},
+ {id:"flat",t:"Handle a flat",g:"Know your car's plan before you need it, and what a proper repair is."},
+ {id:"buy",t:"Buy the right tire",g:"Order replacements that fit the car, the climate and the drivetrain."}
+];
+
+// status: s = settled, d = sources differ, t = practical tip
+const B=[
+ {id:"size",eo:"read",l:"Size String",s:"s",src:[1,4],tool:"t-decoder",
+  what:"The main code on the sidewall, such as 225/65R17. Width in millimeters, then sidewall height as a percent of width, then R for radial construction, then the wheel diameter in inches. A leading P means passenger tire and LT means light truck.",
+  why:"A tire with a different size may not fit the wheel, can rub, and changes speedometer and stability-control behavior.",
+  act:"Read the size from the driver's door label, not from the tires on the car. A previous owner may have fitted the wrong ones.",
+  ln:[["placard","is listed on the"],["match","is the first thing checked in"],["load","is followed on the sidewall by"]]},
+ {id:"load",eo:"read",l:"Load Index",s:"s",src:[4,28],tool:"t-decoder",
+  what:"The two- or three-digit number after the size, such as 102. It is a code for the most weight one tire can carry. 102 means 1,874 lb.",
+  why:"A tire carrying more than its rating overheats and can fail. Heavy vehicles, including many EVs, need higher indexes, sometimes marked XL or HL.",
+  act:"Never accept a replacement with a lower load index than the original. Equal or higher only.",
+  ln:[["match","sets a minimum in"],["ev","is the main constraint in"],["speed","is paired on the sidewall with"]]},
+ {id:"speed",eo:"read",l:"Speed Rating",s:"s",src:[5,6],tool:"t-decoder",
+  what:"The letter after the load index, such as H. It is the top speed the tire sustained in a lab test. H is 130 mph, T is 118, V is 149. The letters are not in alphabetical order: H sits between U and V.",
+  why:"It is a heat-tolerance grade more than a speed permission. The car's capability is limited to its lowest-rated tire.",
+  act:"Replace with an equal or higher letter than the original.",
+  ln:[["match","sets a minimum in"],["load","is paired on the sidewall with"]]},
+ {id:"date",eo:"read",l:"Date Code",s:"s",src:[1],tool:"t-date",
+  what:"The last four digits of the DOT code on the sidewall. The first two are the build week and the last two are the year. 0308 is the third week of 2008. Three digits means the tire predates 2000.",
+  why:"It is the only way to know a tire's age. Tread depth says nothing about age.",
+  act:"If you cannot find four digits at the end of the DOT code, check the other sidewall. The full code may be on one side only.",
+  ln:[["age","is the input to"],["builddate","is checked at purchase in"],["registration","is what a recall is matched against in"]]},
+ {id:"utqg",eo:"read",l:"UTQG Grades",s:"d",src:[1,26,27],
+  what:"Three grades molded into passenger tires. Treadwear is a number compared with a reference tire graded 100, so 400 should last twice as long as 200 on the test course. Traction is AA, A, B or C for wet straight-line stopping. Temperature is A, B or C for heat resistance.",
+  why:"They look like a government score, but each tire maker runs the tests and assigns its own grades. Consumer Reports says this makes comparing brands difficult.",
+  act:"Use treadwear to compare two tires from the same brand. Across brands, treat it as a rough hint.",
+  ln:[["types","helps compare options within"]]},
+ {id:"snow",eo:"read",l:"Snow Marks",s:"s",src:[24,25],
+  what:"Two different marks. M+S (mud and snow) is based on tread shape alone, with no performance test behind it. The three-peak mountain snowflake symbol means the tire passed a snow traction test.",
+  why:"Most all-season tires carry M+S, so it tells you little about snow grip. Every winter tire has the snowflake, but a snowflake all-season still cannot match a dedicated winter tire.",
+  act:"If you drive in real snow, look for the mountain snowflake, not M+S.",
+  ln:[["types","separates the categories in"]]},
+
+ {id:"placard",eo:"air",l:"Placard Pressure",s:"s",src:[1],tool:"t-air",
+  what:"The pressure the car maker chose for your car, printed on the Tire and Loading Information label on the driver's door edge or door post, and in the owner's manual. Front and rear can differ. The same label lists tire size and the most weight the car may carry.",
+  why:"This is the only correct target. It was set for this car's weight, handling and braking.",
+  act:"Open the driver's door, find the label, and take a photo of it.",
+  ln:[["cold","is only valid when measured as"],["max","is often confused with"],["tpms","sets the trigger level for"],["size","lists the car's correct"]]},
+ {id:"cold",eo:"air",l:"Cold Pressure",s:"s",src:[1],tool:"t-air",
+  what:"Pressure measured when the car has not been driven for at least three hours. Driving warms the air inside and raises the reading.",
+  why:"The label number is a cold number. A warm tire that reads right on target is actually low.",
+  act:"Check all four tires and the spare once a month, first thing in the morning, with your own gauge. Do not let air out of a warm tire to hit the label number.",
+  ln:[["placard","is how you measure against"],["temp","shifts with"],["tpms","is not replaced by"]]},
+ {id:"max",eo:"air",l:"Sidewall Maximum",s:"s",src:[1],
+  what:"The max pressure molded into the tire's sidewall. It is the most the tire can hold, not what your car should run.",
+  why:"Filling to this number overinflates the tire for nearly every car.",
+  act:"Ignore it when adding air. Use the door label.",
+  ln:[["placard","is not the same as"],["effects","if used as the target, causes the overinflation side of"]]},
+ {id:"temp",eo:"air",l:"Temperature Swing",s:"d",src:[13,14],tool:"t-air",
+  what:"Tire pressure follows outside temperature. The usual rule is about 1 psi for every 10°F. Some sources say 1 to 2 psi.",
+  why:"A tire set correctly on a 70°F afternoon reads about 4 psi low on a 30°F morning. This is why warning lights appear on the first cold day of fall.",
+  act:"Recheck pressure when the season changes. Top up to the label number on a cold morning.",
+  ln:[["cold","moves the reading of"],["tpms","is the common trigger for"]]},
+ {id:"tpms",eo:"air",l:"TPMS Light",s:"s",src:[1,14,32],tool:"t-air",
+  what:"The dashboard warning that looks like a tire cross-section with an exclamation mark. Required on cars since model year 2008. It lights when a tire is significantly low, about 25 percent under the label pressure. With a 35 psi label, that is near 26 psi.",
+  why:"It warns late. A tire can be 6 or 8 psi low for months with no light. NHTSA says it does not replace a monthly gauge check.",
+  act:"Solid light: check all tires with a gauge today. Light that flashes for 60 to 90 seconds and then stays on: the monitoring system itself has a fault, so get it serviced and check pressures by hand until then.",
+  ln:[["placard","triggers relative to"],["cold","does not replace checking"],["temp","often comes on because of"]]},
+ {id:"effects",eo:"air",l:"Inflation Effects",s:"s",src:[1,2,11],tool:"t-wear",
+  what:"What wrong pressure does. Too low: sluggish handling, longer stops, more heat and stress in the tire, faster wear on both edges, and about 0.2 percent worse fuel economy per psi. Too high: the center of the tread wears first.",
+  why:"Low pressure is the common case and the dangerous one, because heat is what destroys tires.",
+  act:"Treat a low reading as something to fix the same day, not at the next oil change.",
+  ln:[["patterns","leaves visible evidence in"],["damage","over time leads to"],["cold","is prevented by checking"]]},
+
+ {id:"depth",eo:"wear",l:"Tread Depth",s:"s",src:[1,8,10],tool:"t-tread",
+  what:"How deep the grooves are, measured in 32nds of an inch. New all-season tires start around 10/32 to 11/32. The grooves carry water out from under the tire.",
+  why:"As grooves get shallow the tire rides up on water instead of cutting through it.",
+  act:"Measure monthly in several grooves across the tire. A tread depth gauge costs a few dollars. A quarter and a penny work too.",
+  ln:[["bars","has a built-in marker called"],["wet","is the input to"],["awd","must stay matched for"],["patterns","when uneven across the tire is read as"]]},
+ {id:"bars",eo:"wear",l:"Wear Bars",s:"s",src:[1],tool:"t-tread",
+  what:"Small raised bridges molded across the bottom of the grooves, 2/32 inch tall. When the tread is worn level with them, the tire is finished.",
+  why:"They are the tire's own end-of-life marker and need no tool.",
+  act:"Look into the main grooves. If a bar is flush with the tread around it, replace the tire.",
+  ln:[["depth","marks the 2/32 point of"],["wet","marks only the legal floor in"]]},
+ {id:"wet",eo:"wear",l:"Legal Floor vs Wet Grip",s:"d",src:[1,7,8,9],tool:"t-tread",
+  what:"Two different thresholds. 2/32 is the worn-out point NHTSA names and the legal minimum in most states. Track tests show wet stopping gets much longer before that, and Tire Rack and Consumer Reports advise considering replacement near 4/32 if you drive in rain. Michelin says its tires are designed to perform down to 2/32.",
+  why:"In one test a sedan stopping from 60 mph on wet pavement needed 205 ft on new tires, 270 ft at 4/32 and 400 ft at 2/32.",
+  act:"Penny test: Lincoln's head upside down in a groove. If you see the top of his head you are at 2/32. Quarter test: if you see the top of Washington's head you are at 4/32. Decide which threshold fits your weather.",
+  ln:[["depth","is a judgment made from"],["bars","treats as the floor the"],["howmany","starts the decision in"]]},
+ {id:"patterns",eo:"wear",l:"Wear Patterns",s:"s",src:[11],tool:"t-wear",
+  what:"Where the tread is worn points to a cause. Center worn: overinflated for a long time. Both edges worn: underinflated. One edge only: alignment. Wavy dips (cupping): wheel imbalance or worn shocks. Sharp on one side of each block and rounded on the other (feathering): toe alignment.",
+  why:"New tires on a car with an uncorrected cause wear out the same way.",
+  act:"Before buying tires, look at how the old ones wore and tell the shop.",
+  ln:[["effects","shows the history of"],["align","when one-sided, points to"],["balance","when cupped, can point to"],["rotation","is slowed and evened out by"]]},
+ {id:"age",eo:"wear",l:"Tire Age",s:"d",src:[1,12],tool:"t-date",
+  what:"Rubber breaks down with time and heat whether or not the tire is driven. NHTSA notes that some vehicle and tire makers recommend replacing tires that are six to ten years old regardless of tread. Several automakers say six years. Major tire makers say ten years from the build date at most, with yearly inspection from year five. There is no federal age limit.",
+  why:"NHTSA says aging cannot be seen by looking at the tire. Low-mileage cars, RVs and spares are the usual cases.",
+  act:"Read the date code on every tire including the spare. Check your owner's manual for the car maker's limit.",
+  ln:[["date","is calculated from the"],["flatplan","applies to the spare in"],["builddate","is why you check"]]},
+ {id:"damage",eo:"wear",l:"Stop-Driving Damage",s:"s",src:[22,23,33],tool:"t-repair",
+  what:"Three things that end a tire immediately: a bulge or bubble in the sidewall, cords or fabric showing through the rubber, and any cut or puncture in the sidewall.",
+  why:"The sidewall flexes with every rotation and carries the load. Damage there cannot be repaired and can fail without warning.",
+  act:"If you see any of these, put on the spare or call for help. Do not drive on it to save the trip.",
+  ln:[["zone","falls outside the"],["flatplan","sends you to your"],["effects","is often the end result of"]]},
+
+ {id:"rotation",eo:"even",l:"Rotation",s:"s",src:[1],
+  what:"Moving each tire to a different corner of the car on a schedule. NHTSA says that where the car maker recommends it, rotate every 5,000 to 8,000 miles, or sooner if wear looks uneven.",
+  why:"Front tires steer and do most of the braking, so they wear differently from the rears. Rotating spreads the wear so all four last longer and stay matched.",
+  act:"Follow the pattern in your owner's manual. Some cars cannot rotate normally, such as those with different front and rear sizes.",
+  ln:[["patterns","evens out"],["awd","keeps tread matched for"],["torque","removes the wheels, so it is followed by"]]},
+ {id:"align",eo:"even",l:"Alignment",s:"s",src:[1,11],tool:"t-wear",
+  what:"Adjusting the angles at which the wheels meet the road. It is a suspension adjustment, not a tire service.",
+  why:"A misaligned wheel scrubs one edge of the tire away and can make the car pull to one side.",
+  act:"Ask for an alignment check if the car pulls, the steering wheel sits off-center, or one edge is wearing.",
+  ln:[["patterns","is diagnosed from one-edge or feathered"],["balance","is a different service from"]]},
+ {id:"balance",eo:"even",l:"Balance",s:"s",src:[1,11],tool:"t-wear",
+  what:"Adding small weights to the wheel so the tire-and-wheel assembly spins without shaking.",
+  why:"An out-of-balance wheel vibrates, usually felt through the steering wheel or seat at highway speed, and can cause cupped wear.",
+  act:"New tires should always be balanced when installed. Ask for a re-balance if a vibration appears.",
+  ln:[["patterns","when off, can cause cupped"],["align","is a different service from"]]},
+ {id:"awd",eo:"even",l:"AWD Matching",s:"d",src:[17],
+  what:"On all-wheel-drive cars, all four tires need nearly the same tread depth. A worn tire is slightly smaller around than a new one, so it spins faster, and the drivetrain reads that as slip.",
+  why:"Constant mismatch strains the parts that link the axles. Limits vary by maker. Subaru's is about 2/32 inch of tread depth. Others allow 3/32 or 4/32.",
+  act:"Look up your car maker's limit before replacing fewer than four tires. If the gap is too big, a new tire can be shaved down to match.",
+  ln:[["depth","depends on matched"],["howmany","often decides"],["rotation","is protected by regular"]]},
+
+ {id:"torque",eo:"wheel",l:"Lug Torque",s:"s",src:[18],
+  what:"Lug nuts (or lug bolts on some European cars) clamp the wheel to the car. Each car has a specified tightness, called torque, listed in the owner's manual.",
+  why:"Too loose and the wheel can work free. Too tight can stretch or break the studs and distort brake parts.",
+  act:"After any wheel service, it is fair to ask whether the nuts were finished by hand with a torque wrench to the car's spec. Tire Rack advises against final tightening with an impact gun.",
+  ln:[["retorque","is rechecked in"],["rotation","is disturbed every time by"],["lockkey","cannot be done without the"]]},
+ {id:"retorque",eo:"wheel",l:"Re-Torque Check",s:"d",src:[19],
+  what:"A second tightness check after the first drive on freshly installed wheels. Continental advises it after about 30 miles. Many shops print it on the invoice and do it free.",
+  why:"The wheel can settle against the hub in the first miles and lose some clamping force. Not every source treats this as required.",
+  act:"If your invoice asks you to come back for a re-torque, go. Signs of a loose wheel are a new wobble, vibration, or clicking from one corner.",
+  ln:[["torque","repeats the check of"]]},
+ {id:"lockkey",eo:"wheel",l:"Lock Key",s:"t",src:[],
+  what:"Many cars have one special anti-theft lug nut per wheel. It needs a matching adapter, the lock key, that came with the car.",
+  why:"Without the key nobody can take the wheel off, including a roadside helper changing your flat.",
+  act:"Find it now. Common spots are the glovebox, the spare-tire well and the trunk tool kit. Make sure shops hand it back.",
+  ln:[["flatplan","is needed to carry out your"],["torque","is needed for"]]},
+
+ {id:"flatplan",eo:"flat",l:"Flat Plan",s:"s",src:[1,20,21],
+  what:"What your car carries for a flat. It is one of five things: a full-size spare, a compact spare (donut), a sealant-and-inflator kit, run-flat tires, or nothing. Of cars Consumer Reports tested since 2020, about 9 percent had a full-size spare, 46 percent a compact spare, 34 percent a sealant kit and 7 percent run-flats.",
+  why:"Each has limits. A compact spare is for short distance at reduced speed; Consumer Reports gives under 50 miles, and the exact limits are printed on the spare. Sealant kits only handle small tread punctures, not sidewall damage or blowouts, and the sealant expires.",
+  act:"Look in the trunk today. Check the spare's pressure monthly with the others, and check its date code.",
+  ln:[["age","includes a spare subject to"],["lockkey","needs the"],["zone","hands off to a shop that checks the"],["damage","is what you use after"]]},
+ {id:"zone",eo:"flat",l:"Repairable Zone",s:"s",src:[3,22],tool:"t-repair",
+  what:"The only part of a tire that may be repaired: the tread area, away from the edges, for a hole no bigger than 1/4 inch. Punctures in the shoulder or sidewall are not repairable.",
+  why:"The center of the tread is thick and backed by steel belts. The shoulder and sidewall flex constantly and a repair there will not hold.",
+  act:"When you get a flat, stop driving on it as soon as it is safe. Driving on a flat tire wrecks the sidewall and turns a repairable tire into scrap.",
+  ln:[["plugpatch","must be repaired using"],["damage","excludes all"]]},
+ {id:"plugpatch",eo:"flat",l:"Plug-and-Patch",s:"s",src:[3],tool:"t-repair",
+  what:"The accepted repair method. The tire comes off the wheel, the inside is inspected, a rubber stem fills the hole, and a patch seals the inner liner. Often these are one combined piece.",
+  why:"A plug pushed in from outside skips the inspection and does not seal the liner. The US Tire Manufacturers Association calls a plug alone unacceptable.",
+  act:"Ask the shop: do you take the tire off the wheel and use a combination plug and patch? If the answer is no, go elsewhere.",
+  ln:[["zone","only applies inside the"]]},
+
+ {id:"match",eo:"buy",l:"Match the Label",s:"s",src:[1,6,28],tool:"t-decoder",
+  what:"The three checks on any replacement quote: same size as the door label, load index equal or higher, speed rating equal or higher. If the original was marked XL or HL, the replacement must be too.",
+  why:"A cheaper quote is sometimes cheaper because the tire has a lower load index or speed rating than your car needs.",
+  act:"Read the full code on the quote before you pay, for example 225/65R17 102H, and compare it with your door label.",
+  ln:[["size","checks the"],["load","checks the"],["speed","checks the"],["ev","is strictest for"]]},
+ {id:"types",eo:"buy",l:"Tire Types",s:"s",src:[24,25],
+  what:"The main categories. All-season: the default, usually M+S marked. All-weather: an all-season that also earned the mountain snowflake. Winter: built for snow, ice and cold. Summer: best warm-weather grip, not for freezing temperatures. All-terrain: for trucks and SUVs that leave pavement.",
+  why:"The category decides cold-weather and snow grip more than the brand does.",
+  act:"Choose by the worst weather you actually drive in, then compare tires inside that category.",
+  ln:[["snow","is told apart by"],["utqg","can be compared using"]]},
+ {id:"rear",eo:"buy",l:"New Pair on the Rear",s:"s",src:[15,16],
+  what:"When replacing only two tires, the new pair goes on the rear axle and the worn pair moves to the front. This holds for front-, rear- and all-wheel drive.",
+  why:"On a wet road the shallower tires lose grip first. If the front slides, the car pushes straight and easing off the gas recovers it. If the rear slides, the car spins.",
+  act:"If a shop wants to put two new tires on the front, ask them to put them on the rear.",
+  ln:[["howmany","is the rule that follows"],["depth","is about the difference in"]]},
+ {id:"howmany",eo:"buy",l:"One, Two or Four",s:"d",src:[16,17],
+  what:"How many to replace. Four matching tires is the ideal. Consumer Reports' guidance for two-wheel-drive cars: if the others are less than about 30 percent worn, replacing one is acceptable; near 40 to 50 percent worn, replace two; at 70 percent or more, replace all four.",
+  why:"Mixing deep and shallow tread changes how the car handles in rain, and on AWD it can damage the drivetrain.",
+  act:"Measure the tires you are keeping before you shop. On AWD, check the maker's limit first.",
+  ln:[["awd","is constrained on some cars by"],["rear","when the answer is two, leads to"],["wet","is triggered by"]]},
+ {id:"builddate",eo:"buy",l:"Build Date at Purchase",s:"t",src:[1],tool:"t-date",
+  what:"A tire sold as new may have sat in a warehouse. Its age clock started on the build date, not the day you bought it.",
+  why:"Tire makers count their ten-year limit from the date of manufacture.",
+  act:"Ask for the date codes before the tires are mounted, or read them yourself in the shop.",
+  ln:[["date","is read from the"],["age","starts the clock for"]]},
+ {id:"registration",eo:"buy",l:"Registration and Recalls",s:"s",src:[1,30,31],
+  what:"Registering your tires gives the maker your address in case of a recall. Most independent dealers are not required to do it for you. They may hand you a card, or you can register on the tire maker's website using the full DOT code.",
+  why:"If the tires are not registered, a recall notice has nowhere to go. The maker still owes you the remedy if you find out another way.",
+  act:"Register new tires the day you buy them. Search tire recalls at nhtsa.gov/recalls.",
+  ln:[["date","uses the full code that ends in the"]]},
+ {id:"ev",eo:"buy",l:"EV Differences",s:"d",src:[28,29],
+  what:"Electric cars are heavier because of the battery and deliver full torque instantly. Many need XL or HL load-rated tires. Michelin puts EV tire wear at about 20 percent faster; that is a manufacturer's figure.",
+  why:"The load index matters more on an EV than on a lighter gas car of the same size.",
+  act:"Match the original load index and any HL or XL marking exactly, and rotate on schedule.",
+  ln:[["load","raises the stakes of"],["match","makes stricter the checks in"],["rotation","wears faster, so relies on"]]}
+];
+const byId=Object.fromEntries(B.map(b=>[b.id,b]));
+const TAG={s:["settled","Settled"],d:["differ","Sources differ"],t:["tip","Practical tip"]};
+
+/* ---------- map + learn ---------- */
+let active=null;
+function chip(id,cls){const b=byId[id];return `<button type="button" class="chip ${cls||""}" data-go="${id}">${esc(b.l)}</button>`}
+function renderMap(){
+  $("#mapBody").innerHTML=EOS.map((e,i)=>`<div class="eo" style="margin-bottom:10px"><div class="eo-title">${i+1}. ${esc(e.t)}</div><div class="chips">${B.filter(b=>b.eo===e.id).map(b=>chip(b.id)).join("")}</div></div>`).join("");
+}
+function renderLearn(){
+  $("#learnBody").innerHTML=EOS.map((e,i)=>`<div class="eo-block" style="margin-bottom:28px"><div class="eo-head"><span class="eo-num">OBJECTIVE ${i+1} OF ${EOS.length}</span><h2>${esc(e.t)}</h2><p class="muted">${esc(e.g)}</p></div><div class="bricks">${B.filter(b=>b.eo===e.id).map(brickCard).join("")}</div></div>`).join("");
+}
+function brickCard(b){
+  const tg=TAG[b.s];
+  const srcs=b.src.length?`<span class="srcs">Sources ${b.src.map(n=>`<a href="#sources" title="${esc(SOURCES[n-1][1])}">[${n}]</a>`).join("")}</span>`:`<span>No published source traced</span>`;
+  return `<article class="brick" id="b-${b.id}"><div class="brick-top"><h3>${esc(b.l)}</h3><span class="tag ${tg[0]}">${tg[1]}</span></div>
+  <dl><div><dt>What it is</dt><dd>${esc(b.what)}</dd></div><div><dt>Why it matters</dt><dd>${esc(b.why)}</dd></div><div><dt>What you do</dt><dd>${esc(b.act)}</dd></div></dl>
+  <div class="brick-foot"><span>Connects to</span>${b.ln.map(l=>chip(l[0])).join("")}</div>
+  <div class="brick-foot">${srcs}${b.tool?`<button type="button" class="btn ghost sm" data-tool="${b.tool}" style="margin-left:auto">Apply it</button>`:""}</div></article>`;
+}
+function setActive(id,scroll){
+  active=id;const b=byId[id];const rel=new Set(b.ln.map(l=>l[0]));
+  $$(".chip").forEach(c=>{const g=c.dataset.go;c.classList.toggle("active",g===id&&!!c.closest("#mapBody"));c.classList.toggle("related",rel.has(g)&&!!c.closest("#mapBody"))});
+  $$(".brick").forEach(x=>x.classList.toggle("active",x.id==="b-"+id));
+  const incoming=B.filter(o=>o.id!==id&&o.ln.some(l=>l[0]===id)&&!rel.has(o.id));
+  $("#conn").innerHTML=`<div><b>${esc(b.l)}</b></div>`+b.ln.map(l=>`<div><span class="rel">${esc(l[1])}</span> <b>${esc(byId[l[0]].l)}</b></div>`).join("")+
+    (incoming.length?`<div class="rel" style="margin-top:4px">Also referenced by: ${incoming.map(o=>esc(o.l)).join(", ")}</div>`:"");
+  if(scroll){ if(location.hash!=="#learn"){location.hash="learn";} requestAnimationFrame(()=>{showView();const el=$("#b-"+id);if(el)el.scrollIntoView({block:"start"})}); }
+}
+document.addEventListener("click",e=>{
+  const c=e.target.closest("[data-go]");if(c){setActive(c.dataset.go,true);return}
+  const t=e.target.closest("[data-tool]");if(t){location.hash="tools";requestAnimationFrame(()=>{showView();const el=$("#"+t.dataset.tool);if(el)el.scrollIntoView({block:"start"})})}
+});
+
+/* ---------- views ---------- */
+const VIEWS=["learn","tools","check","garage","sources"];
+function showView(){
+  let v=location.hash.replace("#","");if(!VIEWS.includes(v))v="learn";
+  $$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
+  $$("nav.views a").forEach(a=>{if(a.getAttribute("href")==="#"+v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+}
+window.addEventListener("hashchange",()=>{showView();window.scrollTo(0,0)});
+
+/* ---------- decoder ---------- */
+const LI_LB={70:739,71:761,72:783,73:805,74:827,75:853,76:882,77:908,78:937,79:963,80:992,81:1019,82:1047,83:1074,84:1102,85:1135,86:1168,87:1201,88:1235,89:1279,90:1323,91:1356,92:1389,93:1433,94:1477,95:1521,96:1565,97:1609,98:1653,99:1709,100:1764,101:1819,102:1874,103:1929,104:1984,105:2039,106:2094,107:2149,108:2205,109:2271,110:2337,111:2403,112:2469,113:2535,114:2601,115:2679,116:2756,117:2833,118:2910,119:2998,120:3086,121:3197,122:3307,123:3417,124:3527,125:3638,126:3748};
+const SPEED={L:75,M:81,N:87,P:93,Q:99,R:106,S:112,T:118,U:124,H:130,V:149,W:168,Y:186};
+function parseSize(raw){
+  const s=raw.toUpperCase().replace(/\s+/g," ").trim();
+  const m=s.match(/^(HL|P|LT|ST|T)?\s*(\d{3})\s*\/\s*(\d{2})\s*(ZR|R|D|B)\s*(\d{2})(?:\s*(\d{2,3})(?:\/(\d{2,3}))?\s*(\(Y\)|[A-Z]))?\s*(XL|HL)?$/);
+  if(!m)return null;
+  return {prefix:m[1]||"",width:+m[2],aspect:+m[3],cons:m[4],rim:+m[5],li:m[6]?+m[6]:null,li2:m[7]?+m[7]:null,sp:m[8]||null,suffix:m[9]||""};
+}
+function decodeSize(){
+  const p=parseSize($("#sizeIn").value), out=$("#sizeOut"), segs=$("#segs"), msg=$("#sizeMsg");
+  if(!p){segs.innerHTML=`<span class="seg">???</span>`;out.innerHTML="";msg.innerHTML=`<p class="verdict warn">That does not read as a size code. The pattern is width / aspect ratio, a construction letter, wheel diameter, then load index and speed letter. Example: 225/65R17 102H.</p>`;return}
+  const sideMm=p.width*p.aspect/100, diaIn=p.rim+2*sideMm/25.4;
+  const PRE={P:"Passenger tire (P-metric)",LT:"Light truck tire",ST:"Trailer tire. Not for cars.",T:"Temporary spare",HL:"High Load: carries more than XL at the same size","":"No prefix: Euro-metric passenger sizing"};
+  const CONS={R:"Radial, the construction of nearly every modern car tire",ZR:"Radial. The Z is an older marker for speeds above 149 mph",D:"Bias-ply (diagonal). Rare on cars",B:"Belted bias. Rare on cars"};
+  const parts=[];
+  if(p.prefix)parts.push(["pre",p.prefix,"Prefix",PRE[p.prefix]]); else parts.push(["pre","","Prefix",PRE[""]]);
+  parts.push(["w",p.width,"Width",`${p.width} mm = ${(p.width/25.4).toFixed(1)} in, sidewall to sidewall`]);
+  parts.push(["a","/"+p.aspect,"Aspect ratio",`Sidewall is ${p.aspect}% of the width = ${sideMm.toFixed(0)} mm (${(sideMm/25.4).toFixed(1)} in) tall`]);
+  parts.push(["c",p.cons,"Construction",CONS[p.cons]]);
+  parts.push(["r",p.rim,"Wheel diameter",`Fits a ${p.rim}-inch wheel. Whole tire is about ${diaIn.toFixed(1)} in tall`]);
+  if(p.li!==null){const lb=LI_LB[p.li];parts.push(["li",p.li+(p.li2?"/"+p.li2:""),"Load index",lb?`${lb.toLocaleString()} lb per tire, ${(lb*4).toLocaleString()} lb across four`+(p.li2?`. Second number (${p.li2}) applies when two tires share one end of an axle`:""):`Index ${p.li} is outside this table (70 to 126)`])}
+  if(p.sp){const k=p.sp==="(Y)"?null:SPEED[p.sp];parts.push(["sp",p.sp,"Speed rating",p.sp==="(Y)"?"Above 186 mph":p.sp==="Z"?"Above 149 mph. Older marking with no exact limit":k?`${k} mph sustained in a lab test`:`Letter ${p.sp} is not in the passenger range`])}
+  if(p.suffix)parts.push(["sx",p.suffix,"Load marking",p.suffix==="XL"?"Extra Load: reinforced to carry more than a standard tire of this size":"High Load: carries more than XL"]);
+  segs.innerHTML=parts.filter(x=>x[1]!=="").map(x=>`<button type="button" class="seg" data-seg="${x[0]}">${esc(x[1])}</button>`).join("");
+  out.innerHTML=parts.map(x=>`<div class="cell" data-cell="${x[0]}"><span class="k">${x[2]}</span><span class="v">${x[1]===""?"none":esc(x[1])}</span><span class="small">${esc(x[3])}</span></div>`).join("");
+  msg.innerHTML=p.li===null?`<p class="verdict info">No load index or speed letter was entered. They follow the size on the sidewall, for example 102H. A replacement quote should always show them.</p>`:`<p class="verdict info">When buying replacements: same size, load index ${p.li} or higher, speed rating ${esc(p.sp||"")} or higher${p.suffix||p.prefix==="HL"?", and the same "+(p.suffix||"HL")+" marking":""}.</p>`;
+}
+$("#segs").addEventListener("click",e=>{const s=e.target.closest("[data-seg]");if(!s)return;hlSeg(s.dataset.seg)});
+$("#sizeOut").addEventListener("mouseover",e=>{const c=e.target.closest("[data-cell]");if(c)hlSeg(c.dataset.cell)});
+function hlSeg(k){$$("#segs .seg").forEach(x=>x.classList.toggle("on",x.dataset.seg===k));$$("#sizeOut .cell").forEach(x=>x.classList.toggle("on",x.dataset.cell===k))}
+$("#sizeIn").addEventListener("input",decodeSize);
+
+/* ---------- date ---------- */
+function isoWeekStart(y,w){const j4=new Date(Date.UTC(y,0,4));const d=(j4.getUTCDay()+6)%7;return new Date(j4.getTime()-d*864e5+(w-1)*7*864e5)}
+function readDate(code,now){
+  now=now||new Date();
+  if(/^\d{3}$/.test(code))return {old:true};
+  if(!/^\d{4}$/.test(code))return {err:"Enter the four digits at the end of the DOT code."};
+  const w=+code.slice(0,2), y=2000+ +code.slice(2);
+  if(w<1||w>53)return {err:"The first two digits are the week and must be 01 to 53. Recheck the code."};
+  const built=isoWeekStart(y,w);
+  if(built>now)return {err:"That reads as a date in the future. Recheck the digits, and make sure you are reading the last four."};
+  const age=(now-built)/(365.25*864e5);
+  return {w,y,built,age};
+}
+function ageVerdict(a){
+  if(a>=10)return ["bad","Past ten years. Major tire makers say replace at this age regardless of tread or appearance."];
+  if(a>=6)return ["warn","Past the six years several car makers use as a limit, and under the ten-year maximum tire makers use. Check your owner's manual and have the tires inspected."];
+  if(a>=5)return ["info","Inside every published limit. Tire makers advise a yearly inspection from year five."];
+  return ["good","Inside every published age limit."];
+}
+function decodeDate(){
+  const r=readDate($("#dateIn").value.trim()), out=$("#dateOut"), msg=$("#dateMsg");
+  if(r.old){out.innerHTML="";msg.innerHTML=`<p class="verdict bad">Three digits is the format used before 2000. A tire that old should not be on the road.</p>`;return}
+  if(r.err){out.innerHTML="";msg.innerHTML=`<p class="verdict warn">${r.err}</p>`;return}
+  const mon=r.built.toLocaleString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
+  const yrs=Math.floor(r.age), mos=Math.floor((r.age-yrs)*12);
+  out.innerHTML=`<div class="cell"><span class="k">Build week</span><span class="v">Week ${r.w} of ${r.y}</span><span class="small">About ${mon}</span></div>
+  <div class="cell"><span class="k">Age today</span><span class="v">${yrs} yr ${mos} mo</span><span class="small">Counted from the build date, not the purchase date</span></div>
+  <div class="cell"><span class="k">Reaches 6 years</span><span class="v">${r.y+6}</span><span class="small">Limit used by several car makers</span></div>
+  <div class="cell"><span class="k">Reaches 10 years</span><span class="v">${r.y+10}</span><span class="small">Maximum used by major tire makers</span></div>`;
+  const v=ageVerdict(r.age);msg.innerHTML=`<p class="verdict ${v[0]}">${v[1]}</p>`;
+}
+$("#dateIn").addEventListener("input",decodeDate);
+
+/* ---------- air ---------- */
+function airCalc(pl,setT,nowT){return {expect:pl-(setT-nowT)/10,trig:pl*0.75}}
+function air(){
+  const pl=+$("#plPsi").value, st=+$("#setT").value, nt=+$("#nowT").value, g=$("#gauge").value===""?null:+$("#gauge").value;
+  if(!(pl>0)){$("#airOut").innerHTML="";$("#airMsg").innerHTML="";return}
+  const c=airCalc(pl,st,nt);
+  $("#airOut").innerHTML=`<div class="cell"><span class="k">Target, cold</span><span class="v">${pl} psi</span><span class="small">From the door label</span></div>
+  <div class="cell"><span class="k">Expected reading now</span><span class="v">${c.expect.toFixed(1)} psi</span><span class="small">Using 1 psi per 10°F with no leaks</span></div>
+  <div class="cell"><span class="k">TPMS light near</span><span class="v">${c.trig.toFixed(1)} psi</span><span class="small">About 25% under the label</span></div>
+  <div class="cell"><span class="k">Gap the light misses</span><span class="v">${(pl-c.trig).toFixed(1)} psi</span><span class="small">You can be this low with no warning</span></div>`;
+  let h="";
+  const d=c.expect-pl;
+  if(Math.abs(d)<0.5)h+=`<p class="verdict good">Temperature has not moved the pressure much. A monthly gauge check still applies.</p>`;
+  else if(d<0)h+=`<p class="verdict ${c.expect<=c.trig?"bad":"warn"}">Colder air has taken about ${(-d).toFixed(1)} psi out. ${c.expect<=c.trig?"That is low enough to expect the TPMS light.":"That is low but not low enough to light the TPMS, so only a gauge will show it."} Add air to ${pl} psi on a cold tire.</p>`;
+  else h+=`<p class="verdict info">Warmer air has added about ${d.toFixed(1)} psi. Recheck cold in the morning before letting any air out.</p>`;
+  if(g!==null&&!isNaN(g)){const dg=g-pl;
+    if(dg<=-pl*0.25)h+=`<p class="verdict bad">Your reading is ${(-dg).toFixed(1)} psi under the label, at or past the TPMS level. Add air now. If it drops again within days, the tire has a leak.</p>`;
+    else if(dg<-1)h+=`<p class="verdict warn">Your reading is ${(-dg).toFixed(1)} psi under the label. Add air to ${pl} psi. If all four tires were this low, the fuel economy cost is about ${(-dg*0.2).toFixed(1)}%.</p>`;
+    else if(dg>2)h+=`<p class="verdict warn">Your reading is ${dg.toFixed(1)} psi over the label. If the tire is truly cold, let air out to ${pl} psi.</p>`;
+    else h+=`<p class="verdict good">Your reading is within about a psi or two of the label. No action needed.</p>`;}
+  $("#airMsg").innerHTML=h;
+}
+["plPsi","setT","nowT","gauge"].forEach(i=>$("#"+i).addEventListener("input",air));
+
+/* ---------- tread ---------- */
+const ZONES={11:["good","New. Full water-clearing depth."],10:["good","New. Full water-clearing depth."],9:["good","Plenty of tread."],8:["good","Plenty of tread."],7:["good","Good."],6:["good","Good. About half of the usable tread is gone."],5:["info","Snow and ice grip is reduced from here down."],4:["warn","Wet grip is reduced. Tire Rack and Consumer Reports advise considering replacement here if you drive in rain. This is the quarter-test line."],3:["warn","Critically low. Very little wet traction left. Schedule replacement."],2:["bad","Worn out. Level with the wear bars, at the legal minimum in most states. This is the penny-test line. Replace now."],1:["bad","Below the legal minimum. Replace before driving in rain."]};
+function tread(){
+  const d=+$("#depth").value, u=13, base=168, x0=30, w=500;
+  $("#depthLbl").textContent=d+"/32 in";
+  const top=base-d*u; let s="";
+  s+=`<rect x="${x0}" y="${base}" width="${w}" height="26" fill="var(--rubber)"/>`;
+  const bw=84, gw=20; let x=x0;
+  for(let i=0;i<5;i++){s+=`<rect x="${x}" y="${top}" width="${bw}" height="${d*u}" fill="var(--rubber)"/>`;x+=bw;if(i<4){s+=`<rect x="${x+4}" y="${base-2*u}" width="${gw-8}" height="${2*u}" fill="var(--muted)"/>`;x+=gw}}
+  const line=(n,col,label)=>{const y=base-n*u;return `<line x1="${x0-12}" x2="${x0+w+12}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="2" stroke-dasharray="7 5"/><text x="${x0+w+18}" y="${y+4}" text-anchor="start" font-size="13" font-weight="600" style="fill:${col}">${label}</text>`};
+  s+=line(4,"var(--warn)","4/32 quarter test");
+  s+=line(2,"var(--bad)","2/32 penny, wear bars");
+  s+=`<text x="${x0}" y="16" font-size="13">Tread blocks (dark) and grooves, seen end-on. Grey stubs in the grooves are the wear bars.</text>`;
+  $("#treadSvg").innerHTML=s;
+  const z=ZONES[d];$("#treadMsg").innerHTML=`<p class="verdict ${z[0]}">${d}/32 inch. ${z[1]}</p>`;
+  const tests=[["New, 11/32",205,d>=8],["Worn, 4/32",270,d<=7&&d>=3],["Legal floor, 2/32",400,d<=2]];
+  $("#stopBars").innerHTML=tests.map(t=>`<div class="bar-row"><span>${t[0]}</span><div class="bar ${t[2]?"hl":""}" style="width:${t[1]/4}%">${t[1]} ft</div></div>`).join("")+`<p class="small muted">Highlighted bar is the tested depth nearest your setting. Only these three depths were tested.</p>`;
+}
+$("#depth").addEventListener("input",tread);
+
+/* ---------- wear patterns ---------- */
+const PATS=[
+ ["even","Even","good",[0,0,0,0,0],"Even wear across the tread. Pressure and alignment have been right. Keep rotating on schedule.","rotation"],
+ ["center","Center worn","warn",[0,1,2,1,0],"Center wear means the tire has been overinflated for a long time. Check that you are filling to the door label and not the sidewall maximum.","max"],
+ ["edges","Both edges worn","warn",[2,0,0,0,2],"Wear on both edges means long-term underinflation. Check pressure monthly, and look for a slow leak if one tire keeps dropping.","effects"],
+ ["one","One edge worn","warn",[2,1,0,0,0],"Wear on one edge only points to alignment. Have it checked before new tires go on.","align"],
+ ["cup","Wavy dips","warn",[3,0,3,0,3],"Cupping or scalloping points to a wheel out of balance or worn shock absorbers. The tire often gets noisy too.","balance"],
+ ["feather","Saw-tooth blocks","warn",[4,4,4,4,4],"Feathering, where each tread block is sharp on one side and rounded on the other, points to a toe alignment problem. You can feel it by running a hand across the tread.","align"]
+];
+function patSvg(p){let s=`<svg viewBox="0 0 100 64" width="100" height="64" aria-hidden="true">`;
+  for(let i=0;i<5;i++){const x=4+i*19,k=p[3][i];
+    s+=`<rect x="${x}" y="4" width="16" height="56" rx="2" fill="var(--rubber)"/>`;
+    if(k===1)s+=`<rect x="${x}" y="4" width="16" height="56" rx="2" fill="var(--mark)" opacity=".45"/>`;
+    if(k===2)s+=`<rect x="${x}" y="4" width="16" height="56" rx="2" fill="var(--mark)"/>`;
+    if(k===3)for(let j=0;j<3;j++)s+=`<ellipse cx="${x+8}" cy="${14+j*18+(i%4?0:0)}" rx="7" ry="5" fill="var(--mark)"/>`;
+    if(k===4)for(let j=0;j<5;j++)s+=`<path d="M${x} ${8+j*11} l16 5 l-16 0z" fill="var(--mark)"/>`;
+  } return s+"</svg>"}
+function renderPats(){$("#patPick").innerHTML=PATS.map((p,i)=>`<button type="button" class="pat" data-pat="${i}" aria-pressed="${i===2}">${patSvg(p)}<span>${p[1]}</span></button>`).join("");showPat(2)}
+function showPat(i){const p=PATS[i];$$("#patPick .pat").forEach(b=>b.setAttribute("aria-pressed",b.dataset.pat==i));
+  $("#patMsg").innerHTML=`<p class="verdict ${p[2]}">${p[4]}</p><p class="small muted" style="margin-top:6px">Yellow marks where rubber is missing. Brick to review: ${chip(p[5])}</p>`}
+$("#patPick").addEventListener("click",e=>{const b=e.target.closest("[data-pat]");if(b)showPat(+b.dataset.pat)});
+
+/* ---------- repair ---------- */
+function repairVerdict(loc,size,flat){
+  if(loc==="side")return ["bad","Not repairable. Sidewall damage always means a new tire."];
+  if(loc==="shoulder")return ["bad","Not repairable. Repairs are limited to the tread area away from the edges."];
+  if(size==="big")return ["bad","Not repairable. The limit is 1/4 inch (6 mm)."];
+  if(flat==="yes")return ["warn","Location and size qualify, but driving on it flat may have damaged the sidewall from the inside. The shop has to take the tire off the wheel and inspect before anyone can say."];
+  return ["good","Repairable, if done properly: tire off the wheel, inside inspected, combination plug and patch. A plug pushed in from outside is not an accepted repair."];
+}
+function repair(){
+  const loc=$("#rLoc").value, v=repairVerdict(loc,$("#rSize").value,$("#rFlat").value);
+  const Z=[["side",0,70,"Sidewall","var(--bad)"],["shoulder",70,60,"Shoulder","var(--bad)"],["center",130,300,"Tread: the only repairable zone","var(--good)"],["shoulder",430,60,"Shoulder","var(--bad)"],["side",490,70,"Sidewall","var(--bad)"]];
+  $("#zoneSvg").innerHTML=Z.map(z=>`<rect x="${z[1]}" y="14" width="${z[2]}" height="46" fill="${z[4]}" opacity="${z[0]===loc?1:.35}" stroke="var(--surface)" stroke-width="2"/><text x="${z[1]+z[2]/2}" y="80" text-anchor="middle" font-size="12">${z[3]}</text>`).join("")+
+    (()=>{const cx=loc==="center"?280:loc==="shoulder"?100:35;return `<circle cx="${cx}" cy="37" r="${$("#rSize").value==="big"?11:5}" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>`})();
+  $("#repMsg").innerHTML=`<p class="verdict ${v[0]}">${v[1]}</p>`;
+}
+["rLoc","rSize","rFlat"].forEach(i=>$("#"+i).addEventListener("change",repair));
+
+/* ---------- applies chips ---------- */
+function renderApplies(){$$("[data-applies]").forEach(el=>{el.innerHTML="Applies: "+el.dataset.applies.split(",").map(id=>chip(id)).join("")})}
+
+/* ---------- quiz ---------- */
+const QS=[
+ ["Your tire's sidewall says MAX PRESS 51 PSI. The label in the driver's door says 35 psi. What do you fill to?",["51 psi, since the tire maker knows the tire","35 psi, measured cold","About 43 psi, halfway between"],1,"The door label is the car maker's target for this car. The sidewall figure is only the most the tire can hold.",["placard","max"]],
+ ["You drive 20 minutes to a gas station. Your gauge reads 38 psi. The door label says 35. What now?",["Let 3 psi out","Leave it and recheck tomorrow morning before driving","Add air until it reads 40"],1,"The label number is a cold number. Warm tires read high, so letting air out now would leave them low once they cool.",["cold","placard"]],
+ ["You set your tires to 35 psi on a 70°F day. On the first 30°F morning the low-pressure light comes on. What is the most likely cause, and what do you do?",["A puncture. Call a tow truck","Cold air dropped the pressure about 4 psi. Check all four with a gauge and top up to the label","A faulty sensor. Ignore it until it warms up"],1,"About 1 psi per 10°F. A tire that was already a little low falls past the warning level. If one tire is far lower than the others, suspect a leak.",["temp","tpms","cold"]],
+ ["You start the car. The tire-pressure light flashes for about a minute and then stays on.",["One tire is very low","The monitoring system has a fault","The tires are overinflated"],1,"Flashing for 60 to 90 seconds and then staying lit means the system itself has malfunctioned. It may no longer warn you, so check pressures by hand until it is fixed.",["tpms"]],
+ ["Your tread just passes the penny test. You commute on the highway in a rainy climate.",["Legal, so nothing to do until the wear bars show","Legal, but wet stopping distance is already much longer. Plan replacement now","Illegal. The car cannot be driven"],1,"Passing the penny test means slightly over 2/32, the legal floor. Tested wet stops were far longer at 2/32 than at 4/32. Which threshold you use is a judgment that depends on your weather.",["wet","depth","bars"]],
+ ["Front-wheel-drive car. The front tires are worn out and the rears are half worn. You are buying two. Where do the new ones go?",["Front, because the front does the driving and steering","Rear, with the half-worn pair moved to the front","Either end, it makes no difference"],1,"New pair on the rear for every drivetrain. If the shallower tires are on the rear they lose grip first in the wet and the car spins.",["rear","howmany"]],
+ ["A screw is in the middle of your tread. The hole is about 1/8 inch. A shop offers to plug it from the outside in ten minutes without removing the wheel.",["Accept. The location and size are fine","Decline. The puncture qualifies, but the method does not","Decline. No puncture can ever be repaired"],1,"Location and size are inside the repairable zone. The accepted repair needs the tire off the wheel, an inside inspection, and a combination plug and patch.",["zone","plugpatch"]],
+ ["It is 2026. A used car you like has tires with deep tread and no cracks. The date code reads 1416.",["Good tires. Deep tread is what counts","Over ten years old. Budget for four new tires","Cannot tell without a tread gauge"],1,"Week 14 of 2016. Tread depth says nothing about age, and aging cannot be seen. Tire makers say replace at ten years regardless.",["date","age"]],
+ ["Both front tires are worn smooth on the inner edge. The rest of the tread looks healthy.",["Underinflation. Add air","Alignment. Get it checked before or with new tires","Normal wear. Rotate and carry on"],1,"One-edge wear points to alignment. Underinflation wears both edges. New tires will wear the same way if the cause is left alone.",["patterns","align"]],
+ ["Your Subaru is all-wheel drive. One tire is destroyed. The other three measure 6/32. A new tire is 10/32.",["Buy one new tire and install it","The 4/32 gap is over Subaru's limit. Have the new tire shaved to match, or replace more","Put the compact spare on permanently"],1,"A deeper tire is larger around and turns slower, which strains the AWD system. Subaru's limit is about 2/32. Always check your own car maker's figure.",["awd","depth","howmany"]],
+ ["Your door label says 225/65R17 102H. A quote lists 225/65R17 100T at a good price.",["Take it. The size matches","Decline. Load index and speed rating are both lower than the original","Take it, but run higher pressure to make up the difference"],1,"Size is only the first check. 100 carries less than 102 and T is a lower speed rating than H. Both must be equal or higher.",["match","load","speed"]],
+ ["After hitting a pothole you notice a bubble on the side of a front tire. It holds air.",["Keep driving and watch it","Have it patched","Stop driving on it and replace the tire"],2,"A sidewall bulge means the internal structure is broken. It is not repairable and can fail without warning.",["damage","flatplan"]]
+];
+let answered={};
+function renderQuiz(){
+  $("#quiz").innerHTML=QS.map((q,i)=>`<div class="q" id="q${i}"><p><b>${i+1}.</b> ${esc(q[0])}</p><div class="opts">${q[1].map((o,j)=>`<button type="button" class="opt" data-q="${i}" data-o="${j}">${esc(o)}</button>`).join("")}</div><div class="fb" id="fb${i}"></div></div>`).join("");
+  score();
+}
+function score(){const n=Object.keys(answered).length, r=Object.values(answered).filter(Boolean).length;$("#score").textContent=n?`${r} of ${n} answered right on the first try.`:""}
+$("#quiz").addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b)return;const i=+b.dataset.q,j=+b.dataset.o,q=QS[i];
+  if(!(i in answered))answered[i]=(j===q[2]);
+  $$(`#q${i} .opt`).forEach(o=>{const k=+o.dataset.o;o.classList.toggle("right",k===q[2]);o.classList.toggle("wrong",k===j&&j!==q[2])});
+  $("#fb"+i).innerHTML=`<p class="verdict ${j===q[2]?"good":"warn"}">${j===q[2]?"Right. ":"Not this one. "}${esc(q[3])}</p><p class="small muted" style="margin-top:6px">Bricks used: ${q[4].map(id=>chip(id)).join("")}</p>`;score()});
+
+/* ---------- garage ---------- */
+const KEY="tires-brick-garage";
+function loadCars(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return []}}
+function saveCars(c){try{localStorage.setItem(KEY,JSON.stringify(c));return true}catch(e){return false}}
+let cars=loadCars();
+function renderCars(){
+  if(!cars.length){$("#cars").innerHTML=`<p class="muted">No vehicles saved yet. Example of what a saved card shows: label pressures, the TPMS warning level, tire age from the date code, and the odometer window for the next rotation.</p>`;return}
+  $("#cars").innerHTML=cars.map((c,i)=>{
+    const d=c.date?readDate(c.date):null; let ageTxt="No date code entered", cls="info";
+    if(d){if(d.old){ageTxt="Pre-2000 date code. Replace.";cls="bad"}else if(d.err){ageTxt="Date code does not read. Recheck it."}else{const v=ageVerdict(d.age);cls=v[0];ageTxt=`Built week ${d.w} of ${d.y}. ${v[1]}`}}
+    const rot=c.rot!==""&&c.rot!=null?`${(+c.rot+5000).toLocaleString()} to ${(+c.rot+8000).toLocaleString()} mi`:"Not recorded";
+    return `<div class="car"><div class="brick-top"><h3>${esc(c.name)}</h3><button type="button" class="btn ghost sm" data-del="${i}">Remove</button></div>
+    <div class="readout"><div class="cell"><span class="k">Cold pressure</span><span class="v">F ${esc(c.f)} / R ${esc(c.r)} psi</span><span class="small">TPMS light near ${(Math.min(c.f,c.r)*0.75).toFixed(0)} psi</span></div>
+    <div class="cell"><span class="k">Size</span><span class="v">${esc(c.size||"not entered")}</span><span class="small">Match this on any quote</span></div>
+    <div class="cell"><span class="k">Next rotation</span><span class="v">${rot}</span><span class="small">5,000 to 8,000 mi after the last, or per your manual</span></div>
+    <div class="cell"><span class="k">Flat plan</span><span class="v">${esc(c.flat)}</span><span class="small">Lock key: ${esc(c.key||"not recorded")}</span></div></div>
+    <p class="verdict ${cls}">${ageTxt}</p></div>`}).join("");
+}
+$("#carForm").addEventListener("submit",e=>{e.preventDefault();
+  cars.push({name:$("#cName").value.trim(),f:+$("#cF").value,r:+$("#cR").value,size:$("#cSize").value.trim().toUpperCase(),date:$("#cDate").value.trim(),rot:$("#cRot").value,flat:$("#cFlat").value,key:$("#cKey").value.trim()});
+  const ok=saveCars(cars);renderCars();e.target.reset();
+  if(!ok)$("#cars").insertAdjacentHTML("afterbegin",`<p class="verdict warn">This browser would not store the vehicle. It will show until you close the page.</p>`)});
+$("#cars").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;cars.splice(+b.dataset.del,1);saveCars(cars);renderCars()});
+
+/* ---------- sources ---------- */
+function renderSources(){$("#srcBody").innerHTML=SOURCES.map(s=>`<tr><td class="mono">${s[0]}</td><td><a href="${s[2]}">${esc(s[1])}</a></td><td>${esc(s[3])}</td><td>${s[4]}</td></tr>`).join("")}
+
+/* ---------- init ---------- */
+renderMap();renderLearn();renderApplies();renderSources();renderQuiz();renderPats();renderCars();
+decodeSize();decodeDate();air();tread();repair();showView();
+setActive("placard",false);
+if(window.matchMedia("(max-width: 900px)").matches)$("#map").removeAttribute("open");
+</script>
+</body>
+</html>
